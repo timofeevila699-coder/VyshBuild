@@ -1,0 +1,29 @@
+services:
+  store:
+    build: ./StoreService
+    volumes:
+      - store-uploads:/app/uploads
+
+  build:
+    build: ./BuildService
+    environment:
+      Services__StoreUrl: "http://store:8080"
+    volumes:
+      - build-reports:/app/reports
+    depends_on:
+      - store
+
+  gateway:
+    build: ./Gateway
+    environment:
+      Services__StoreUrl: "http://store:8080"
+      Services__BuildUrl: "http://build:8080"
+    ports:
+      - "127.0.0.1:8088:8080"
+    depends_on:
+      - store
+      - build
+
+volumes:
+  store-uploads:
+  build-reports:

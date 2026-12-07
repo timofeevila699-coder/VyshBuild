@@ -1,0 +1,526 @@
+{
+  "info": {
+    "name": "ВышBuild",
+    "description": "Демонстрация публичного API через Docker Compose и внутренних API при прямом локальном запуске сервисов. Перед отправкой загрузки выберите ZIP в поле file. Команды для создания тестовых ZIP есть в README.",
+    "schema": "https://schema.postman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8088",
+      "type": "string"
+    },
+    {
+      "key": "storeUrl",
+      "value": "http://localhost:5214",
+      "type": "string"
+    },
+    {
+      "key": "buildUrl",
+      "value": "http://localhost:5254",
+      "type": "string"
+    },
+    {
+      "key": "assignmentID",
+      "value": "3",
+      "type": "string"
+    },
+    {
+      "key": "studentName",
+      "value": "Demo Student",
+      "type": "string"
+    },
+    {
+      "key": "localSubmissionId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Gateway — Docker Compose",
+      "item": [
+        {
+          "name": "Загрузить ZIP с проектом",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/submissions",
+            "description": "В поле file выберите project.zip из README. В архиве должны быть .csproj и .cs.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "studentName",
+                  "value": "{{studentName}}",
+                  "type": "text"
+                },
+                {
+                  "key": "assignmentID",
+                  "value": "{{assignmentID}}",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": null
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Отчёт соответствует структуре ZIP\", function () {",
+                  "    var report = pm.response.json();",
+                  "    pm.expect(report.submissionId).to.match(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);",
+                  "    pm.expect(report.passed).to.eql(true);",
+                  "    pm.expect(report.hasProject).to.eql(true);",
+                  "    pm.expect(report.hasSources).to.eql(true);",
+                  "    pm.expect(report.checkedAt).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Загрузить ZIP без файла проекта",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/submissions",
+            "description": "В поле file выберите source-only.zip из README. В архиве должен быть .cs без .csproj.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "studentName",
+                  "value": "{{studentName}}",
+                  "type": "text"
+                },
+                {
+                  "key": "assignmentID",
+                  "value": "{{assignmentID}}",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": null
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Отчёт соответствует структуре ZIP\", function () {",
+                  "    var report = pm.response.json();",
+                  "    pm.expect(report.submissionId).to.match(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);",
+                  "    pm.expect(report.passed).to.eql(false);",
+                  "    pm.expect(report.hasProject).to.eql(false);",
+                  "    pm.expect(report.hasSources).to.eql(true);",
+                  "    pm.expect(report.checkedAt).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Получить сводку по заданию",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/assignments/{{assignmentID}}/reports",
+            "description": "Возвращает список сдач вместе с отчётами. report равен null, если отчёт ещё не сохранён."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Сводка связывает сдачи и отчёты\", function () {",
+                  "    var rows = pm.response.json();",
+                  "    var assignmentId = Number(pm.variables.get('assignmentID'));",
+                  "    pm.expect(rows).to.be.an('array');",
+                  "    rows.forEach(function (row) {",
+                  "        pm.expect(row.submission.assignmentID).to.eql(assignmentId);",
+                  "        pm.expect(row).to.have.property('report');",
+                  "        if (row.report !== null) {",
+                  "            pm.expect(row.report.submissionId).to.eql(row.submission.submissionId);",
+                  "            pm.expect(row.report.passed).to.be.a('boolean');",
+                  "        }",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Отклонить загрузку без файла",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/submissions",
+            "description": "Форма содержит имя и номер задания. Ожидается 400 с сообщением о файле.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "studentName",
+                  "value": "{{studentName}}",
+                  "type": "text"
+                },
+                {
+                  "key": "assignmentID",
+                  "value": "{{assignmentID}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Gateway просит приложить файл\", function () {",
+                  "    pm.expect(pm.response.json()).to.include('Прикрепите файл');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Отклонить неверный номер задания",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/submissions",
+            "description": "В поле file приложите project.zip. Поле assignmentID намеренно содержит текст.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "studentName",
+                  "value": "{{studentName}}",
+                  "type": "text"
+                },
+                {
+                  "key": "assignmentID",
+                  "value": "abc",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": null
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Store сообщает о неверном номере\", function () {",
+                  "    pm.expect(pm.response.json()).to.include('корректный номер задания');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Внутренние API — локальный запуск",
+      "description": "Запустите StoreService и BuildService через dotnet run, как описано в README. Запросы этой папки используют порты 5214 и 5254. Выполните сохранение в Store первым, чтобы заполнить localSubmissionId.",
+      "item": [
+        {
+          "name": "Store — сохранить сдачу",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{storeUrl}}/submissions",
+            "description": "В поле file выберите project.zip. ID из ответа сохраняется в localSubmissionId.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "studentName",
+                  "value": "{{studentName}}",
+                  "type": "text"
+                },
+                {
+                  "key": "assignmentID",
+                  "value": "{{assignmentID}}",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": null
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Store вернул метаданные и ID\", function () {",
+                  "    var submission = pm.response.json();",
+                  "    pm.expect(submission.submissionId).to.match(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);",
+                  "    pm.expect(submission.assignmentID).to.eql(Number(pm.variables.get('assignmentID')));",
+                  "    pm.collectionVariables.set('localSubmissionId', submission.submissionId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Store — скачать ZIP",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{storeUrl}}/submissions/{{localSubmissionId}}/file",
+            "description": "Успешный ответ содержит байты ZIP."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Тип ответа — ZIP\", function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/zip');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Store — список сдач",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{storeUrl}}/assignments/{{assignmentID}}/submissions",
+            "description": "Возвращает метаданные сдач по номеру задания."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Записи относятся к запрошенному заданию\", function () {",
+                  "    var rows = pm.response.json();",
+                  "    var assignmentId = Number(pm.variables.get('assignmentID'));",
+                  "    pm.expect(rows).to.be.an('array');",
+                  "    rows.forEach(function (row) {",
+                  "        pm.expect(row.assignmentID).to.eql(assignmentId);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Build — запустить проверку",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{buildUrl}}/builds/{{localSubmissionId}}",
+            "description": "Build скачивает ZIP у локального Store по ID из адреса."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Отчёт соответствует структуре ZIP\", function () {",
+                  "    var report = pm.response.json();",
+                  "    pm.expect(report.submissionId).to.match(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);",
+                  "    pm.expect(report.passed).to.eql(true);",
+                  "    pm.expect(report.hasProject).to.eql(true);",
+                  "    pm.expect(report.hasSources).to.eql(true);",
+                  "    pm.expect(report.checkedAt).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Build — получить отчёт",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{buildUrl}}/builds/{{localSubmissionId}}",
+            "description": "Возвращает отчёт, сохранённый после запуска проверки."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Отчёт соответствует структуре ZIP\", function () {",
+                  "    var report = pm.response.json();",
+                  "    pm.expect(report.submissionId).to.match(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);",
+                  "    pm.expect(report.passed).to.eql(true);",
+                  "    pm.expect(report.hasProject).to.eql(true);",
+                  "    pm.expect(report.hasSources).to.eql(true);",
+                  "    pm.expect(report.checkedAt).to.be.a('string');",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Отчёт относится к запрошенной сдаче\", function () {",
+                  "    pm.expect(pm.response.json().submissionId).to.eql(pm.variables.get('localSubmissionId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
